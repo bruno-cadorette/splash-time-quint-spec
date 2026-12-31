@@ -88,9 +88,12 @@ To try another game, with your own colors and board, create a file next to the o
 ```quint
 module tiny_setup {
   import splash_types.* from "./splash_time"
+
+  type Color = Red | Green
+
   import splash_time(
-    COLORS = Set("red", "green"),
-    BOARD = [Logo, star("red", 1), drop("green", 2), star("green", 1), star("red", 2)],
+    COLORS = Set(Red, Green),
+    BOARD = [Logo, star(Red, 1), drop(Green, 2), star(Green, 1), star(Red, 2)],
     PLAYER_COUNT = 2
   ).* from "./splash_time"
 }

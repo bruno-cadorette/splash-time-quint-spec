@@ -32,23 +32,24 @@
 //   H7  A player wins on reaching the logo, without touching the faucets: that space has no symbol.
 
 // What a board is made of. Setups need it to describe theirs.
+//
+// "c" is a type variable, like in Haskell: each setup defines its own type for the colors.
 module splash_types {
 
-  type Color = str
   type Faucet = Drop | Star
   type Effect = { faucet: Faucet, times: int }
 
-  type Space =
+  type Space[c] =
     | Logo                                // Start and finish: no color, no faucet
-    | ColorSpace({ color: Color, effect: Effect })
+    | ColorSpace({ color: c, effect: Effect })
 
-  pure def drop(color: Color, n: int): Space =
+  pure def drop(color: c, n: int): Space[c] =
     ColorSpace({ color: color, effect: { faucet: Drop, times: n } })
 
-  pure def star(color: Color, n: int): Space =
+  pure def star(color: c, n: int): Space[c] =
     ColorSpace({ color: color, effect: { faucet: Star, times: n } })
 
-  pure def hasColor(space: Space, color: Color): bool =
+  pure def hasColor(space: Space[c], color: c): bool =
     match space {
       | ColorSpace(s) => s.color == color
       | Logo => false
@@ -62,10 +63,10 @@ module splash_time {
   // -------------------------------------------------------------- Constants
 
   // The die has one face for each color, plus a Drop and a Star.
-  const COLORS: Set[Color]
+  const COLORS: Set[c]
 
   // It must start with the logo. It is a loop: after the last space comes the logo again.
-  const BOARD: List[Space]
+  const BOARD: List[Space[c]]
 
   const PLAYER_COUNT: int
 
@@ -75,12 +76,12 @@ module splash_time {
   pure val LAST = BOARD.length() - 1
   pure val FINISH = BOARD.length()
 
-  pure def spaceAt(position: int): Space = BOARD[position % BOARD.length()]
+  pure def spaceAt(position: int): Space[c] = BOARD[position % BOARD.length()]
 
   // ------------------------------------------------------------------ Types
 
   type Player = int
-  type Face = ColorFace(Color) | DropFace | StarFace
+  type Face[c] = ColorFace(c) | DropFace | StarFace
 
   type Phase =
     | RollDie
@@ -91,7 +92,7 @@ module splash_time {
   // Player 0 is the youngest, then going left.
   pure val PLAYERS: Set[Player] = 0.to(PLAYER_COUNT - 1)
 
-  pure val FACES: Set[Face] = COLORS.map(c => ColorFace(c)).union(Set(DropFace, StarFace))
+  pure val FACES: Set[Face[c]] = COLORS.map(c => ColorFace(c)).union(Set(DropFace, StarFace))
 
   pure def minimum(s: Set[int], default: int): int =
     s.fold(default, (m, x) => if (x < m) x else m)
@@ -122,11 +123,11 @@ module splash_time {
     }
 
   // Spaces of a color ahead of the active player, occupied or not (H6).
-  def spacesAhead(color: Color): Set[int] =
+  def spacesAhead(color: c): Set[int] =
     (activePosition + 1).to(LAST).filter(i => spaceAt(i).hasColor(color))
 
   // The next space of that color, or the logo if there is none left (H1).
-  def destination(color: Color): int = minimum(spacesAhead(color), FINISH)
+  def destination(color: c): int = minimum(spacesAhead(color), FINISH)
 
   // Pure functions: they take a state and return a new one.
   pure def movePawn(s: State, target: int): State =
@@ -155,7 +156,7 @@ module splash_time {
       },
     }
 
-  action rollDie(face: Face): bool = all {
+  action rollDie(face: Face[c]): bool = all {
     state.phase == RollDie,
     FACES.contains(face),
     match face {
