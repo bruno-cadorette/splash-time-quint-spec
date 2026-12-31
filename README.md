@@ -1,5 +1,9 @@
 # splash-time-quint-spec
 
+<p align="center">
+  <img src="docs/game-box.jpg" alt="Back of the Bluey Splash Time game box: Bluey splashes in her bathtub, in the middle of the board" width="500">
+</p>
+
 A formal specification of the *Bluey Splash Time* board game, written in [Quint](https://quint-lang.org). It turns the game's rule sheet into a model that a computer can explore, to check that the rules hold together in every possible game.
 
 This is an unofficial, personal project.
@@ -43,7 +47,7 @@ The sheet leaves some cases open. These are the choices made here. The same numb
 - `splash_time.qnt`: the rules and the properties. The colors, the board and the number of players are constants, without a value.
 - `game_setup.qnt`: the setups, which give those constants a value, like a `.cfg` file in TLA+
 - `splash_time_test.qnt`: scenarios played on the real board
-- `docs/`: photos of the rule sheet
+- `docs/`: photos of the box and the rule sheet
 
 ## Running it
 
