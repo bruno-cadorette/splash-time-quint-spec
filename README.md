@@ -40,39 +40,61 @@ The sheet leaves some cases open. These are the choices made here. The same numb
 
 ## Files
 
-- `game_setup.qnt`: the board and the number of players
-- `splash_time.qnt`: the rules, the properties and the test scenarios
+- `splash_time.qnt`: the rules and the properties. The board and the player counts are constants, without a value.
+- `game_setup.qnt`: the setups, which give those constants a value, like a `.cfg` file in TLA+
+- `splash_time_test.qnt`: scenarios played on the real board
 - `docs/`: photos of the rule sheet
 
 ## Running it
 
 You need Quint 0.34 or later (`npm install -g @informalsystems/quint`), and Java for `quint verify`.
 
-Run the test scenarios:
+Run the scenarios:
 
 ```sh
-quint test splash_time.qnt
+quint test splash_time_test.qnt
 ```
 
 Simulate random games and check the invariants:
 
 ```sh
-quint run splash_time.qnt --max-steps=80
+quint run game_setup.qnt --max-steps=80
 ```
 
 Check the invariants in every reachable state:
 
 ```sh
-quint verify splash_time.qnt --backend=tlc
+quint verify game_setup.qnt --backend=tlc --main=quick_setup
 ```
 
 Check the temporal properties:
 
 ```sh
-quint verify splash_time.qnt --backend=tlc --temporal=tokenUsedOnce,neverStuck,onlyActivePawnMoves
+quint verify game_setup.qnt --backend=tlc --main=quick_setup --temporal=tokenUsedOnce,neverStuck,onlyActivePawnMoves
 ```
 
-`quint verify` takes more than ten minutes with 4 players. For a quick check, set `PLAYER_COUNTS` to `Set(2, 3)` in `game_setup.qnt`.
+## Setups
+
+| Name | Players | Use it for |
+| --- | --- | --- |
+| `game_setup` | 2 to 4 | The real game. `quint verify` takes more than ten minutes |
+| `quick_setup` | 2 and 3 | An answer from `quint verify` in about a minute |
+
+`quint` picks `game_setup` by default, because it has the same name as the file. Choose another one with `--main`.
+
+To try another board, create a file next to the others:
+
+```quint
+module tiny_setup {
+  import splash_types.* from "./splash_time"
+  import splash_time(
+    BOARD = [Logo, star(LightBlue, 1), drop(Yellow, 1), star(Navy, 2), star(Orange, 1)],
+    PLAYER_COUNTS = Set(2)
+  ).* from "./splash_time"
+}
+```
+
+Then run `quint test` on it, to check that the setup respects what the rules expect: one logo, in first place, every color on the board, and at least one player.
 
 ## What is checked
 
@@ -92,4 +114,4 @@ Temporal properties, about how the game unfolds:
 | `neverStuck` | Either an action is possible, or someone has won |
 | `onlyActivePawnMoves` | Only the active player's pawn can move |
 
-All of them hold for every possible game with 2 or 3 players, which is 892,416 distinct states.
+All of them hold for every possible game with 2 or 3 players (`quick_setup`), which is 892,416 distinct states.

@@ -1,8 +1,11 @@
 // Quint spec of the "Bluey Splash Time" board game, based on its rule sheet.
 //
-//   quint test   splash_time.qnt                        concrete scenarios (the "run"s at the end)
-//   quint run    splash_time.qnt --max-steps=80         random simulation + invariants
-//   quint verify splash_time.qnt --backend=tlc          every reachable state, no exception
+// This file cannot run by itself: BOARD and PLAYER_COUNTS get their values from a setup.
+//
+//   quint test   splash_time_test.qnt                   concrete scenarios
+//   quint run    game_setup.qnt --max-steps=80          random simulation + invariants
+//   quint verify game_setup.qnt --backend=tlc --main=quick_setup
+//                                                       every reachable state, 2 and 3 players
 //   ... --temporal=tokenUsedOnce,neverStuck,onlyActivePawnMoves
 //                                                       the temporal properties, with TLC
 //
@@ -27,9 +30,51 @@
 //
 //   H7  A player wins on reaching the logo, without touching the faucets: that space has no symbol.
 
-// The board and the number of players are in game_setup.qnt.
+// What a board is made of. Setups need it to describe theirs.
+module splash_types {
+
+  type Color = LightBlue | Yellow | Navy | Orange
+  type Faucet = Drop | Star
+  type Effect = { faucet: Faucet, times: int }
+
+  type Space =
+    | Logo                                // Start and finish: no color, no faucet
+    | ColorSpace({ color: Color, effect: Effect })
+
+  pure def drop(color: Color, n: int): Space =
+    ColorSpace({ color: color, effect: { faucet: Drop, times: n } })
+
+  pure def star(color: Color, n: int): Space =
+    ColorSpace({ color: color, effect: { faucet: Star, times: n } })
+
+  pure def hasColor(space: Space, color: Color): bool =
+    match space {
+      | ColorSpace(s) => s.color == color
+      | Logo => false
+    }
+
+  pure val COLORS: Set[Color] = Set(LightBlue, Yellow, Navy, Orange)
+}
+
+// The rules of the game.
 module splash_time {
-  import game_setup.* from "./game_setup"
+  import splash_types.*
+
+  // -------------------------------------------------------------- Constants
+
+  // It must start with the logo. It is a loop: after the last space comes the logo again.
+  const BOARD: List[Space]
+
+  // The numbers of players to check.
+  const PLAYER_COUNTS: Set[int]
+
+  // A position counts the spaces walked since the logo, so START and FINISH are both the logo,
+  // one lap apart.
+  pure val START = 0
+  pure val LAST = BOARD.length() - 1
+  pure val FINISH = BOARD.length()
+
+  pure def spaceAt(position: int): Space = BOARD[position % BOARD.length()]
 
   // ------------------------------------------------------------------ Types
 
@@ -226,75 +271,17 @@ module splash_time {
 
   observation gameWon = gameOver
 
-  // ------------------------------------------------------------- Scenarios
+  // --------------------------- Requirements: what every setup must respect
 
-  run tokenUsedTest =
-    initWith(2)
-      .then(rollDie(ColorFace(Yellow)))       // player 0: space 2, one star
-      .then(useFaucet(true))
-      .then(getSplashed(true))
-      .expect(position(0) == 2 and state.tokens == Set(1) and state.turn == 1)
+  run logoIsFirstTest =
+    assert(BOARD[0] == Logo)
 
-  run tokenKeptTest =
-    initWith(2)
-      .then(rollDie(ColorFace(Yellow)))
-      .then(useFaucet(true))
-      .then(getSplashed(false))               // keeps their token and starts over
-      .expect(position(0) == START and state.tokens == Set(0, 1) and state.turn == 1)
+  run onlyOneLogoTest =
+    assert(BOARD.select(s => s == Logo).length() == 1)
 
-  run noTokenBackToStartTest =
-    initWith(2)
-      .then(rollDie(ColorFace(Yellow)))
-      .then(useFaucet(true))
-      .then(getSplashed(true))                // player 0: token used, stays on space 2
-      .then(rollDie(StarFace))                // player 1: stays on Start, one click
-      .then(useFaucet(false))
-      .then(rollDie(StarFace))                // player 0: Bluey shakes again
-      .then(useFaucet(true))
-      .expect(position(0) == 2)
-      .then(getSplashed(false))               // no token left: back to Start
-      .expect(position(0) == START and state.turn == 1)
+  run everyColorOnBoardTest =
+    assert(COLORS.forall(c => BOARD.select(s => s.hasColor(c)) != []))
 
-  run secondTokenUseRefusedTest =
-    initWith(2)
-      .then(rollDie(ColorFace(Yellow)))
-      .then(useFaucet(true))
-      .then(getSplashed(true))                // player 0: token used
-      .then(rollDie(StarFace))                // player 1: stays on Start, one click
-      .then(useFaucet(false))
-      .then(rollDie(StarFace))                // player 0: Bluey shakes again
-      .then(useFaucet(true))
-      .then(getSplashed(true).fail())         // not allowed: no token left
-
-  run dropIsSafeTest =                        // H2
-    initWith(2)
-      .then(rollDie(ColorFace(LightBlue)))    // space 1: one drop
-      .then(useFaucet(true).fail())           // Bluey cannot shake here
-
-  run sharedSpaceTest =                       // H6
-    initWith(2)
-      .then(rollDie(ColorFace(Yellow)))
-      .then(useFaucet(false))
-      .then(rollDie(ColorFace(Yellow)))       // space 2 is occupied: go there anyway
-      .expect(position(0) == 2 and position(1) == 2)
-
-  run dropAheadOfLeaderTest =
-    initWith(2)
-      .then(rollDie(ColorFace(Orange)))       // space 4: two clicks
-      .then(useFaucet(false))
-      .expect(state.turn == 0)
-      .then(useFaucet(false))
-      .expect(state.turn == 1)
-      .then(rollDie(DropFace))
-      .expect(position(1) == 5)
-
-  run colorExhaustedWinsTest =                // H1
-    (state' = { positions: Map(0 -> 19, 1 -> START), tokens: Set(), turn: 0, phase: RollDie })
-      .then(rollDie(ColorFace(Yellow)))
-      .expect(position(0) == FINISH and state.phase == Won(0))
-
-  run comebackTest =
-    (state' = { positions: Map(0 -> START, 1 -> LAST), tokens: Set(), turn: 0, phase: RollDie })
-      .then(rollDie(DropFace))
-      .expect(position(0) == FINISH and state.phase == Won(0))
+  run atLeastOnePlayerTest =
+    assert(PLAYER_COUNTS != Set() and PLAYER_COUNTS.forall(n => n >= 1))
 }
