@@ -1,11 +1,11 @@
 // Quint spec of the "Bluey Splash Time" board game, based on its rule sheet.
 //
-// This file cannot run by itself: BOARD and PLAYER_COUNTS get their values from a setup.
+// This file cannot run by itself: BOARD and PLAYER_COUNT get their values from a setup.
 //
 //   quint test   splash_time_test.qnt                   concrete scenarios
 //   quint run    game_setup.qnt --max-steps=80          random simulation + invariants
-//   quint verify game_setup.qnt --backend=tlc --main=quick_setup
-//                                                       every reachable state, 2 and 3 players
+//   quint verify game_setup.qnt --backend=tlc           every reachable state, with 2 players
+//   ... --main=three_players                            the same, with 3 players
 //   ... --temporal=tokenUsedOnce,neverStuck,onlyActivePawnMoves
 //                                                       the temporal properties, with TLC
 //
@@ -65,8 +65,7 @@ module splash_time {
   // It must start with the logo. It is a loop: after the last space comes the logo again.
   const BOARD: List[Space]
 
-  // The numbers of players to check.
-  const PLAYER_COUNTS: Set[int]
+  const PLAYER_COUNT: int
 
   // A position counts the spaces walked since the logo, so START and FINISH are both the logo,
   // one lap apart.
@@ -78,7 +77,7 @@ module splash_time {
 
   // ------------------------------------------------------------------ Types
 
-  type Player = int                       // 0 = the youngest, then going left
+  type Player = int
   type Face = ColorFace(Color) | DropFace | StarFace
 
   type Phase =
@@ -86,6 +85,9 @@ module splash_time {
     | AtFaucet(Effect)                    // "times" = presses or clicks still to do
     | BlueyShaking
     | Won(Player)                         // final state: this player has won
+
+  // Player 0 is the youngest, then going left.
+  pure val PLAYERS: Set[Player] = 0.to(PLAYER_COUNT - 1)
 
   pure val FACES: Set[Face] = COLORS.map(c => ColorFace(c)).union(Set(DropFace, StarFace))
 
@@ -107,10 +109,9 @@ module splash_time {
   // A single variable: "{ ...state, turn: 2 }" copies the state and only changes "turn".
   var state: State
 
-  val players: Set[Player] = state.positions.keys()
   def position(p: Player): int = state.positions.get(p)
   val activePosition: int = position(state.turn)
-  val leaderPosition: int = maximum(players.map(p => position(p)), START)
+  val leaderPosition: int = maximum(PLAYERS.map(p => position(p)), START)
 
   val gameOver: bool =
     match state.phase {
@@ -130,14 +131,14 @@ module splash_time {
     { ...s, positions: s.positions.set(s.turn, target) }
 
   pure def nextPlayer(s: State): State =
-    { ...s, turn: (s.turn + 1) % s.positions.keys().size(), phase: RollDie }
+    { ...s, turn: (s.turn + 1) % PLAYER_COUNT, phase: RollDie }
 
   // --------------------------------------------------------------- Actions
 
-  action initWith(count: int): bool =
+  action init =
     state' = {
-      positions: 0.to(count - 1).mapBy(_ => START),
-      tokens: 0.to(count - 1),
+      positions: PLAYERS.mapBy(_ => START),
+      tokens: PLAYERS,
       turn: 0,
       phase: RollDie,
     }
@@ -196,11 +197,6 @@ module splash_time {
     state' = state,
   }
 
-  action init = {
-    nondet count = PLAYER_COUNTS.oneOf()
-    initWith(count)
-  }
-
   action step = any {
     { nondet face = FACES.oneOf()
       rollDie(face) },
@@ -216,12 +212,12 @@ module splash_time {
   // If a player has won, they are on the logo, alone. Otherwise, nobody is there yet.
   invariant singleWinner =
     match state.phase {
-      | Won(winner) => players.filter(p => position(p) == FINISH) == Set(winner)
-      | _ => players.forall(p => position(p) != FINISH)
+      | Won(winner) => PLAYERS.filter(p => position(p) == FINISH) == Set(winner)
+      | _ => PLAYERS.forall(p => position(p) != FINISH)
     }
 
   invariant validPositions =
-    players.forall(p => START <= position(p) and position(p) <= FINISH)
+    PLAYERS.forall(p => START <= position(p) and position(p) <= FINISH)
 
   invariant validFaucet =
     match state.phase {
@@ -233,7 +229,7 @@ module splash_time {
 
   // "Only once": a player who no longer has their token never gets it back.
   temporal tokenUsedOnce =
-    0.to(3).forall(p =>
+    PLAYERS.forall(p =>
       always(not(state.tokens.contains(p)) implies always(not(state.tokens.contains(p)))))
 
   // The game never gets stuck: either an action is possible, or someone has won.
@@ -245,15 +241,14 @@ module splash_time {
   // the step, and "orKeep(..., state)" allows steps where nothing changes.
   temporal onlyActivePawnMoves =
     always(orKeep(
-      0.to(3).forall(p =>
-        (players.contains(p) and p != state.turn) implies next(position(p)) == position(p)),
+      PLAYERS.forall(p => p != state.turn implies next(position(p)) == position(p)),
       state))
 
   // ------------------------- Observations: situations that must be POSSIBLE
 
   // Two pawns share a space other than Start (H6).
   observation sharedSpace =
-    tuples(players, players).exists(((a, b)) =>
+    tuples(PLAYERS, PLAYERS).exists(((a, b)) =>
       a != b and position(a) != START and position(a) == position(b))
 
   // Rule H1 really matters: one of the colors has no space left ahead of the player.
@@ -283,5 +278,5 @@ module splash_time {
     assert(COLORS.forall(c => BOARD.select(s => s.hasColor(c)) != []))
 
   run atLeastOnePlayerTest =
-    assert(PLAYER_COUNTS != Set() and PLAYER_COUNTS.forall(n => n >= 1))
+    assert(PLAYER_COUNT >= 1)
 }

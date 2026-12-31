@@ -40,7 +40,7 @@ The sheet leaves some cases open. These are the choices made here. The same numb
 
 ## Files
 
-- `splash_time.qnt`: the rules and the properties. The board and the player counts are constants, without a value.
+- `splash_time.qnt`: the rules and the properties. The board and the number of players are constants, without a value.
 - `game_setup.qnt`: the setups, which give those constants a value, like a `.cfg` file in TLA+
 - `splash_time_test.qnt`: scenarios played on the real board
 - `docs/`: photos of the rule sheet
@@ -64,23 +64,24 @@ quint run game_setup.qnt --max-steps=80
 Check the invariants in every reachable state:
 
 ```sh
-quint verify game_setup.qnt --backend=tlc --main=quick_setup
+quint verify game_setup.qnt --backend=tlc
 ```
 
 Check the temporal properties:
 
 ```sh
-quint verify game_setup.qnt --backend=tlc --main=quick_setup --temporal=tokenUsedOnce,neverStuck,onlyActivePawnMoves
+quint verify game_setup.qnt --backend=tlc --temporal=tokenUsedOnce,neverStuck,onlyActivePawnMoves
 ```
+
+These commands play with 2 players. For more, add `--main` with one of the setups below, for example `--main=three_players`.
 
 ## Setups
 
-| Name | Players | Use it for |
+| Name | Players | Time for `quint verify` |
 | --- | --- | --- |
-| `game_setup` | 2 to 4 | The real game. `quint verify` takes more than ten minutes |
-| `quick_setup` | 2 and 3 | An answer from `quint verify` in about a minute |
-
-`quint` picks `game_setup` by default, because it has the same name as the file. Choose another one with `--main`.
+| `game_setup` (default) | 2 | A few seconds |
+| `three_players` | 3 | About a minute with the temporal properties |
+| `four_players` | 4 | More than ten minutes |
 
 To try another board, create a file next to the others:
 
@@ -89,7 +90,7 @@ module tiny_setup {
   import splash_types.* from "./splash_time"
   import splash_time(
     BOARD = [Logo, star(LightBlue, 1), drop(Yellow, 1), star(Navy, 2), star(Orange, 1)],
-    PLAYER_COUNTS = Set(2)
+    PLAYER_COUNT = 2
   ).* from "./splash_time"
 }
 ```
@@ -114,4 +115,4 @@ Temporal properties, about how the game unfolds:
 | `neverStuck` | Either an action is possible, or someone has won |
 | `onlyActivePawnMoves` | Only the active player's pawn can move |
 
-All of them hold for every possible game with 2 or 3 players (`quick_setup`), which is 892,416 distinct states.
+All of them hold for every possible game with 2 players (13,944 distinct states) and with 3 players (878,472).

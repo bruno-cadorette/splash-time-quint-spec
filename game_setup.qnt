@@ -1,6 +1,7 @@
 // Setups for splash_time.qnt: they give a value to its constants, like a .cfg file in TLA+.
 //
-// Quint uses the module named after the file by default. For another one, add --main=quick_setup.
+// Quint uses the module named after the file by default: game_setup, with 2 players. For another
+// one, add for example --main=three_players.
 
 // The board that comes in the box, clockwise.
 module real_board {
@@ -31,14 +32,20 @@ module real_board {
   ]
 }
 
-// The real game: 2 to 4 players.
+// 2 players: the default, and the fastest to verify.
 module game_setup {
   import real_board.*
-  import splash_time(BOARD = REAL_BOARD, PLAYER_COUNTS = Set(2, 3, 4)).* from "./splash_time"
+  import splash_time(BOARD = REAL_BOARD, PLAYER_COUNT = 2).* from "./splash_time"
 }
 
-// A smaller check, to get an answer from "quint verify" in about a minute.
-module quick_setup {
+// 3 players.
+module three_players {
   import real_board.*
-  import splash_time(BOARD = REAL_BOARD, PLAYER_COUNTS = Set(2, 3)).* from "./splash_time"
+  import splash_time(BOARD = REAL_BOARD, PLAYER_COUNT = 3).* from "./splash_time"
+}
+
+// 4 players, the most the game allows. "quint verify" takes more than ten minutes.
+module four_players {
+  import real_board.*
+  import splash_time(BOARD = REAL_BOARD, PLAYER_COUNT = 4).* from "./splash_time"
 }
