@@ -40,7 +40,7 @@ The sheet leaves some cases open. These are the choices made here. The same numb
 
 ## Files
 
-- `splash_time.qnt`: the rules and the properties. The board and the number of players are constants, without a value.
+- `splash_time.qnt`: the rules and the properties. The colors, the board and the number of players are constants, without a value.
 - `game_setup.qnt`: the setups, which give those constants a value, like a `.cfg` file in TLA+
 - `splash_time_test.qnt`: scenarios played on the real board
 - `docs/`: photos of the rule sheet
@@ -83,19 +83,20 @@ These commands play with 2 players. For more, add `--main` with one of the setup
 | `three_players` | 3 | About a minute with the temporal properties |
 | `four_players` | 4 | More than ten minutes |
 
-To try another board, create a file next to the others:
+To try another game, with your own colors and board, create a file next to the others:
 
 ```quint
 module tiny_setup {
   import splash_types.* from "./splash_time"
   import splash_time(
-    BOARD = [Logo, star(LightBlue, 1), drop(Yellow, 1), star(Navy, 2), star(Orange, 1)],
+    COLORS = Set("red", "green"),
+    BOARD = [Logo, star("red", 1), drop("green", 2), star("green", 1), star("red", 2)],
     PLAYER_COUNT = 2
   ).* from "./splash_time"
 }
 ```
 
-Then run `quint test` on it, to check that the setup respects what the rules expect: one logo, in first place, every color on the board, and at least one player.
+Then run `quint test` on it, to check that the setup respects what the rules expect: one logo, in first place, every color on the board, no unknown color, and at least one player.
 
 ## What is checked
 

@@ -1,6 +1,7 @@
 // Quint spec of the "Bluey Splash Time" board game, based on its rule sheet.
 //
-// This file cannot run by itself: BOARD and PLAYER_COUNT get their values from a setup.
+// This file cannot run by itself: COLORS, BOARD and PLAYER_COUNT get their values from
+// a setup.
 //
 //   quint test   splash_time_test.qnt                   concrete scenarios
 //   quint run    game_setup.qnt --max-steps=80          random simulation + invariants
@@ -33,7 +34,7 @@
 // What a board is made of. Setups need it to describe theirs.
 module splash_types {
 
-  type Color = LightBlue | Yellow | Navy | Orange
+  type Color = str
   type Faucet = Drop | Star
   type Effect = { faucet: Faucet, times: int }
 
@@ -52,8 +53,6 @@ module splash_types {
       | ColorSpace(s) => s.color == color
       | Logo => false
     }
-
-  pure val COLORS: Set[Color] = Set(LightBlue, Yellow, Navy, Orange)
 }
 
 // The rules of the game.
@@ -61,6 +60,9 @@ module splash_time {
   import splash_types.*
 
   // -------------------------------------------------------------- Constants
+
+  // The die has one face for each color, plus a Drop and a Star.
+  const COLORS: Set[Color]
 
   // It must start with the logo. It is a loop: after the last space comes the logo again.
   const BOARD: List[Space]
@@ -155,6 +157,7 @@ module splash_time {
 
   action rollDie(face: Face): bool = all {
     state.phase == RollDie,
+    FACES.contains(face),
     match face {
       | ColorFace(color) => advanceTo(destination(color))
       | DropFace => advanceTo(leaderPosition + 1)
@@ -276,6 +279,9 @@ module splash_time {
 
   run everyColorOnBoardTest =
     assert(COLORS.forall(c => BOARD.select(s => s.hasColor(c)) != []))
+
+  run noUnknownColorTest =
+    assert(BOARD.select(s => s != Logo and not(COLORS.exists(c => s.hasColor(c)))) == [])
 
   run atLeastOnePlayerTest =
     assert(PLAYER_COUNT >= 1)
