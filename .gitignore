@@ -1,0 +1,5 @@
+# Quint, Apalache and TLC output
+_apalache-out/
+states/
+
+node_modules/
