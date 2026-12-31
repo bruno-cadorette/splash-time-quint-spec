@@ -2,12 +2,10 @@
 
 A [Quint](https://quint-lang.org) specification of the *Bluey Splash Time* board game, written from its rule sheet. This is an unofficial, personal project.
 
-`splash_time.qnt` holds two modules:
+- `game_setup.qnt`: the board and the number of players
+- `splash_time.qnt`: the rules, the properties and the test scenarios
 
-- `game_setup`: the board and the number of players
-- `splash_time`: the rules, the properties and the test scenarios
-
-The rule sheet leaves a few cases open. The choices made for them are numbered H1 to H7 at the top of the file.
+The rule sheet leaves a few cases open. The choices made for them are numbered H1 to H7 at the top of `splash_time.qnt`.
 
 ## Requirements
 
@@ -40,7 +38,7 @@ Check the temporal properties:
 quint verify splash_time.qnt --backend=tlc --temporal=tokenUsedOnce,neverStuck,onlyActivePawnMoves
 ```
 
-`quint verify` takes more than ten minutes with 4 players. For a quick check, set `PLAYER_COUNTS` to `Set(2, 3)` in `game_setup`.
+`quint verify` takes more than ten minutes with 4 players. For a quick check, set `PLAYER_COUNTS` to `Set(2, 3)` in `game_setup.qnt`.
 
 ## What is checked
 
