@@ -11,26 +11,26 @@ module splash_time_test {
   run tokenUsedTest =
     init
       .then(rollDie(ColorFace(Yellow)))       // player 0: space 2, one star
-      .then(useFaucet(true))
+      .then(blueyShakes)
       .then(getSplashed(true))
       .expect(position(0) == 2 and state.tokens == Set(1) and state.turn == 1)
 
   run tokenKeptTest =
     init
       .then(rollDie(ColorFace(Yellow)))
-      .then(useFaucet(true))
+      .then(blueyShakes)
       .then(getSplashed(false))               // keeps their token and starts over
       .expect(position(0) == START and state.tokens == Set(0, 1) and state.turn == 1)
 
   run noTokenBackToStartTest =
     init
       .then(rollDie(ColorFace(Yellow)))
-      .then(useFaucet(true))
+      .then(blueyShakes)
       .then(getSplashed(true))                // player 0: token used, stays on space 2
       .then(rollDie(StarFace))                // player 1: stays on Start, one click
-      .then(useFaucet(false))
+      .then(useFaucet(Star))
       .then(rollDie(StarFace))                // player 0: Bluey shakes again
-      .then(useFaucet(true))
+      .then(blueyShakes)
       .expect(position(0) == 2)
       .then(getSplashed(false))               // no token left: back to Start
       .expect(position(0) == START and state.turn == 1)
@@ -38,32 +38,32 @@ module splash_time_test {
   run secondTokenUseRefusedTest =
     init
       .then(rollDie(ColorFace(Yellow)))
-      .then(useFaucet(true))
+      .then(blueyShakes)
       .then(getSplashed(true))                // player 0: token used
       .then(rollDie(StarFace))                // player 1: stays on Start, one click
-      .then(useFaucet(false))
+      .then(useFaucet(Star))
       .then(rollDie(StarFace))                // player 0: Bluey shakes again
-      .then(useFaucet(true))
+      .then(blueyShakes)
       .then(getSplashed(true).fail())         // not allowed: no token left
 
   run dropIsSafeTest =                        // H2
     init
       .then(rollDie(ColorFace(LightBlue)))    // space 1: one drop
-      .then(useFaucet(true).fail())           // Bluey cannot shake here
+      .then(blueyShakes.fail())               // Bluey cannot shake here
 
   run sharedSpaceTest =                       // H6
     init
       .then(rollDie(ColorFace(Yellow)))
-      .then(useFaucet(false))
+      .then(useFaucet(Star))
       .then(rollDie(ColorFace(Yellow)))       // space 2 is occupied: go there anyway
       .expect(position(0) == 2 and position(1) == 2)
 
   run dropAheadOfLeaderTest =
     init
       .then(rollDie(ColorFace(Orange)))       // space 4: two clicks
-      .then(useFaucet(false))
+      .then(useFaucet(Star))
       .expect(state.turn == 0)
-      .then(useFaucet(false))
+      .then(useFaucet(Star))
       .expect(state.turn == 1)
       .then(rollDie(DropFace))
       .expect(position(1) == 5)

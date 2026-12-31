@@ -122,6 +122,13 @@ module splash_time {
       | _ => false
     }
 
+  // Presses or clicks still to do on a faucet, 0 if it is not in use.
+  def clicksLeft(faucet: Faucet): int =
+    match state.phase {
+      | AtFaucet(e) => if (e.faucet == faucet) e.times else 0
+      | _ => 0
+    }
+
   // Spaces of a color ahead of the active player, occupied or not (H6).
   def spacesAhead(color: c): Set[int] =
     (activePosition + 1).to(LAST).filter(i => spaceAt(i).hasColor(color))
@@ -167,19 +174,19 @@ module splash_time {
     },
   }
 
-  // ONE press or ONE click. "shakes" is Bluey's unpredictable decision, only possible at the
-  // Star faucet (H2).
-  action useFaucet(shakes: bool): bool =
-    match state.phase {
-      | AtFaucet(e) => all {
-          shakes implies e.faucet == Star,
-          state' =
-            if (shakes) { ...state, phase: BlueyShaking }
-            else if (e.times > 1) { ...state, phase: AtFaucet({ ...e, times: e.times - 1 }) }
-            else nextPlayer(state),
-        }
-      | _ => all { false, state' = state }
-    }
+  // ONE press or ONE click, without a splash.
+  action useFaucet(faucet: Faucet): bool = all {
+    clicksLeft(faucet) > 0,
+    state' =
+      if (clicksLeft(faucet) == 1) nextPlayer(state)
+      else { ...state, phase: AtFaucet({ faucet: faucet, times: clicksLeft(faucet) - 1 }) },
+  }
+
+  // Bluey can shake at any click of the Star faucet, never with the Drop faucet (H2).
+  action blueyShakes: bool = all {
+    clicksLeft(Star) > 0,
+    state' = { ...state, phase: BlueyShaking },
+  }
 
   // Bluey has shaken. Three cases (H4):
   //   - the player has their token and uses it: their pawn stays where it is;
@@ -204,8 +211,9 @@ module splash_time {
   action step = any {
     { nondet face = FACES.oneOf()
       rollDie(face) },
-    { nondet shakes = Set(true, false).oneOf()
-      useFaucet(shakes) },
+    useFaucet(Drop),
+    useFaucet(Star),
+    blueyShakes,
     { nondet useToken = Set(true, false).oneOf()
       getSplashed(useToken) },
     stayFinished,
